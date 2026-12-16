@@ -1,0 +1,86 @@
+{
+ "config": {
+  "name": "final",
+  "problems": [
+   "tsp",
+   "ahc001",
+   "ahc006",
+   "ahc032",
+   "ahc041"
+  ],
+  "algos": [
+   "descent",
+   "hc",
+   "sa_lin",
+   "sa_exp",
+   "ta",
+   "lahc",
+   "gd"
+  ],
+  "budgets": [
+   0.1,
+   0.5,
+   1,
+   2,
+   5
+  ],
+  "seeds": 20,
+  "curve_budget": 5
+ },
+ "params": {
+  "tsp": {
+   "gd": "W=30",
+   "hc": "patience=100000",
+   "lahc": "L=1000",
+   "sa_exp": "T0=30,T_end=0.03",
+   "sa_lin": "T0=0.9,T_end=0.09",
+   "ta": "tau0=3"
+  },
+  "ahc001": {
+   "gd": "W=6e+06",
+   "hc": "patience=1000",
+   "lahc": "L=1000",
+   "sa_exp": "T0=2e+06,T_end=2000",
+   "sa_lin": "T0=600000,T_end=60",
+   "ta": "tau0=2e+06"
+  },
+  "ahc006": {
+   "gd": "W=400",
+   "hc": "patience=10000",
+   "lahc": "L=10000",
+   "sa_exp": "T0=400,T_end=4",
+   "sa_lin": "T0=40,T_end=4",
+   "ta": "tau0=120"
+  },
+  "ahc032": {
+   "gd": "W=1.2e+09",
+   "hc": "patience=100000",
+   "lahc": "L=30000",
+   "sa_exp": "T0=4e+08,T_end=4e+07",
+   "sa_lin": "T0=4e+08,T_end=4e+06",
+   "ta": "tau0=1.2e+09"
+  },
+  "ahc041": {
+   "gd": "W=3000",
+   "hc": "patience=10000",
+   "lahc": "L=3000",
+   "sa_exp": "T0=300,T_end=9",
+   "sa_lin": "T0=300,T_end=0.03",
+   "ta": "tau0=900"
+  }
+ },
+ "machine": {
+  "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+  "physical_cores": 12,
+  "logical_cpus": 24,
+  "os": "Ubuntu 22.04.5 LTS",
+  "kernel": "6.8.0-149-generic",
+  "compiler": "g++ 11.4.0",
+  "flags": "Release: -O2 -DNDEBUG -march=native -std=c++17",
+  "python": "3.10.12",
+  "git_commit": "56cd30d",
+  "git_dirty": false
+ },
+ "runs": 37100,
+ "curve_points": 40
+}

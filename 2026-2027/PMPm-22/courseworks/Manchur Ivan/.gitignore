@@ -1,0 +1,8 @@
+build/
+results/raw/
+__pycache__/
+*.pyc
+.venv/
+data/ahc/*/tools/target/
+data/ahc/*/tools/in/
+results/processed/pilot/

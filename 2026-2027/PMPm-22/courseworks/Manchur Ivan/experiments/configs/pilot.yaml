@@ -1,0 +1,7 @@
+# Пробний прогін для перевірки всього ланцюжка (run.py -> analysis).
+name: pilot
+problems: [tsp, ahc001, ahc006, ahc032, ahc041]
+algos: [descent, hc, sa_lin, sa_exp, ta, lahc, gd]
+budgets: [0.1, 0.5]
+seeds: 3
+curve_budget: 0.5
