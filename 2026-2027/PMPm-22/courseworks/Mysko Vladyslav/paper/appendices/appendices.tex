@@ -1,0 +1,51 @@
+\appendix
+\renewcommand{\thechapter}{\ifcase\value{chapter}\or А\or Б\or В\or Г\or Д\or Е\fi}
+\renewcommand{\theHchapter}{app.\arabic{chapter}}
+\newcommand{\appchapter}[1]{%
+  \clearpage\refstepcounter{chapter}%
+  \addcontentsline{toc}{chapter}{\protect\appentry{Додаток~\thechapter. #1}}%
+  {\raggedleft\large\bfseries Додаток~\thechapter\par}\vspace{0.3\baselineskip}%
+  {\centering\large\bfseries\hyphenpenalty=10000 #1\par}\vspace{\baselineskip}}
+
+\appchapter{Якість даних і частоти байтів}
+\label{app:eda}
+
+\input{tables/audit}
+
+\begin{figure}[!htbp]
+\centering
+\figfile{eda/byte_deviation_heatmap}
+\caption{Відхилення середньої частоти значень байтів від рівномірної ($1/256$) для кожного легітимного формату і трьох шифрів (основна тестова вибірка та тестові набори AES-CTR і ChaCha20)}
+\label{fig:bytedev}
+\end{figure}
+
+\FloatBarrier
+\appchapter{Додаткові результати експериментів}
+\label{app:tables}
+
+\input{tables/paired}
+
+\input{tables/thresholds}
+
+\begin{figure}[!htbp]
+\centering
+\figfile[0.9\textwidth]{experiments/fpr_by_format}
+\caption{Частка хибних спрацьовувань (FPR) при порозі за замовчуванням для кожного легітимного формату}
+\label{fig:fprfmt}
+\end{figure}
+
+\FloatBarrier
+\appchapter{Відтворюваність результатів}
+\label{app:repro}
+
+\textbf{Репозиторій.} Код, підсумкові результати і вихідні тексти роботи розміщено в репозиторії~\cite{ref22}; порядок відтворення описано у файлі README.
+
+\textbf{Програмне середовище.} Python 3.12.3; PyTorch 2.8.0 (CUDA 12.9, обчислення у форматі bfloat16); Transformers 5.27.0; PEFT 0.22.0; NumPy 2.5.4; SciPy 1.18.1; scikit-learn 1.10.0; XGBoost 3.4.1. Графічний процесор: NVIDIA RTX PRO 4500 Blackwell. Попередньо навчена модель: google/byt5-small, ревізія \texttt{68377bdc18a2ffec8a05}\allowbreak\texttt{33fef03b1c513a4dd49d}. Код адаптованого методу Casino et al.: репозиторій~\cite{casinorepo}, коміт \texttt{7645cacfb304aa8666f1}\allowbreak\texttt{09cba758a3933c579819}.
+
+\textbf{Зерна генераторів випадкових чисел.} Формування уніфікованого набору даних --- 1337; формування підвибірки 40k, навчання всіх моделей, абляційна підвибірка і бутстреп --- 42.
+
+\textbf{Відсутні результати.} Передбачення моделі ByT5 LoRA для набору довільних внутрішніх фрагментів не обчислювалися (оцінювання не виконано через обмеження часу), тому відповідні показники в табл.~\ref{tab:ciphers} позначено прочерком; всі інші передбачення наявні.
+
+\textbf{Перевірка результатів.} Усі метрики моделей і довірчі інтервали групового бутстрепу повторно обчислено на центральному процесорі за збереженими передбаченнями та справжніми мітками; значення збіглися зі звітом експериментів. Значення AUROC, обчислені за збереженими передбаченнями під час побудови рисунків, також збігаються з таблицею порівняння для всіх моделей. Числа в тексті роботи взято з машинно сформованого файлу фактів, а таблиці і рисунки згенеровано програмно з тих самих артефактів.
+
+\textbf{Структура артефактів.} Збережено: конфігурації формування даних, індекси фрагментів із метаданими (формат, алгоритм, група джерел, зсув, ентропія), передбачення всіх моделей на всіх оцінювальних наборах, журнали навчання, файли налаштувань і часу виконання, а також результати розвідувального аналізу. Вихідні файли корпусу NapierOne не поширюються разом із роботою і мають бути завантажені з офіційного джерела~\cite{napierone}.

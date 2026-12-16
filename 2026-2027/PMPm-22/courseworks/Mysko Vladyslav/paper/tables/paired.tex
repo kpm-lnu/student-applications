@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+\centering
+\caption{Парні різниці AUROC відносно ByT5 (повне налаштування): 95\% ДІ за бутстрепом груп джерел}
+\label{tab:paired}
+\footnotesize
+\begin{fittab}
+\begin{tabular}{ll}
+\toprule
+\textbf{Модель} & \textbf{$\Delta$AUROC, 95\% ДІ} \\
+\midrule
+ВЛ (Casino et al.) & [0,0660; 0,0866] \\
+XGBoost (Casino et al.) & [0,0637; 0,0841] \\
+BiLSTM з увагою & [0,0593; 0,0804] \\
+EnCoD MLP & [0,0504; 0,0718] \\
+ВЛ (13 ознак) & [0,0421; 0,0596] \\
+Байтова CNN & [0,0325; 0,0547] \\
+ByT5, LoRA & [0,0142; 0,0216] \\
+Хі-квадрат (поріг) & [-0,0074; 0,0106] \\
+Ентропія (поріг) & [-0,0148; 0,0020] \\
+Логістична регресія & [-0,1484; -0,1034] \\
+\bottomrule
+\end{tabular}
+\end{fittab}
+\end{table}
