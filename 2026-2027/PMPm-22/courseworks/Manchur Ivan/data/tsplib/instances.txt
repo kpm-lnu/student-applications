@@ -1,0 +1,32 @@
+# Екземпляри TSPLIB для експериментів.
+# Джерело файлів: https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp/ALL_tsp.tar.gz
+# Джерело оптимумів: https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp/TSP-BEST.html
+# Для всіх наведених екземплярів значення — доведені оптимуми.
+#
+# role: test  — тестовий набір (фінальні експерименти)
+#       tune  — лише для налаштування параметрів (не перетинається з test)
+#       check — лише для перевірки формул відстаней у тестах (не в експериментах)
+#
+# name      optimum  role   type
+eil51       426      test   EUC_2D
+st70        675      test   EUC_2D
+kroA100     21282    test   EUC_2D
+ch150       6528     test   EUC_2D
+kroA200     29368    test   EUC_2D
+a280        2579     test   EUC_2D
+lin318      42029    test   EUC_2D
+pcb442      50778    test   EUC_2D
+rat783      8806     test   EUC_2D
+pr1002      259045   test   EUC_2D
+pcb1173     56892    test   EUC_2D
+d1291       50801    test   EUC_2D
+u1817       57201    test   EUC_2D
+berlin52    7542     tune   EUC_2D
+kroB100     22141    tune   EUC_2D
+kroB200     29437    tune   EUC_2D
+rd400       15281    tune   EUC_2D
+u1060       224094   tune   EUC_2D
+att48       10628    check  ATT
+gr96        55209    check  GEO
+gr666       294358   check  GEO
+ulysses22   7013     check  GEO
