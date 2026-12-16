@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CourseWork2.fsproj" />
+    <Compile Include="SylvesterProjectionTests.fs" />
+    <Compile Include="SylvesterRecyclingTests.fs" />
+    <Compile Include="SmallSylvesterSchurTests.fs" />
+    <Compile Include="SmallSvdTests.fs" />
+    <Compile Include="ColdAugmentedTests.fs" />
+    <Compile Include="LowRankNormTests.fs" />
+    <Compile Include="OperatorSubsetTests.fs" />
+    <Compile Include="TestRunner.fs" />
+  </ItemGroup>
+</Project>

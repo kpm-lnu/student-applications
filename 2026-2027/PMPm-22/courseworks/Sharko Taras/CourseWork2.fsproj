@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/Matrix.fs" />
+    <Compile Include="src/LinearSolvers.fs" />
+    <Compile Include="src/PolynomialProjectionSolver.fs" />
+    <Compile Include="src/LowRankNorm.fs" />
+    <Compile Include="src/SmallSylvesterSchur.fs" />
+    <Compile Include="src/SmallSvd.fs" />
+    <Compile Include="src/OperatorSubset.fs" />
+    <Compile Include="src/SylvesterBiCgStabSolver.fs" />
+    <Compile Include="src/AdiSolver.fs" />
+    <Compile Include="src/SylvesterProjectionSolver.fs" />
+    <Compile Include="src/SylvesterCases.fs" />
+    <Compile Include="src/SylvesterRecycling.fs" />
+    <Compile Include="src/ColdAugmentedBasis.fs" />
+    <Compile Include="src/SylvesterAugmented.fs" />
+    <Compile Include="src/SylvesterSequenceCases.fs" />
+    <Compile Include="src/UqmeNewtonSolver.fs" />
+    <Compile Include="src/GeneralQmeSolver.fs" />
+    <Compile Include="src/AdaptiveQmeSolver.fs" />
+    <Compile Include="src/ControlCases.fs" />
+    <Compile Include="src/Experiments.fs" />
+    <Compile Include="src/ProjectionSolver.fs" />
+    <Compile Include="src/ParametricSeries.fs" />
+    <Compile Include="src/MechanicalModel.fs" />
+    <Compile Include="src/FrequencyResponse.fs" />
+    <Compile Include="src/TimeIntegration.fs" />
+    <Compile Include="src/VibrationAnalysis.fs" />
+    <Compile Include="src/DampedSpectrum.fs" />
+    <Compile Include="src/DenseDampedSpectrum.fs" />
+    <Compile Include="src/EngineeringCase.fs" />
+    <Compile Include="src/LabExperiments.fs" />
+  </ItemGroup>
+</Project>

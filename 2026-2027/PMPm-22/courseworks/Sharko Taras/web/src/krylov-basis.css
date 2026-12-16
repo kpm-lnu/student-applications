@@ -1,0 +1,13 @@
+.basis-view { margin: 1.25rem 0; }
+.basis-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 12px; }
+.basis-panel { padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: #10171d; min-width: 0; }
+.basis-panel h3 { margin: 0; font-size: 14px; }
+.basis-panel p { margin: 6px 0 14px; font-size: 12px; }
+.basis-panel label { margin-bottom: 12px; }
+.basis-plane { display: block; height: 145px; width: 100%; margin: 8px 0; }
+.basis-coordinates { margin: 0; padding: 0; list-style: none; }
+.basis-coordinates li { display: grid; grid-template-columns: 2.5em minmax(16px, 1fr) 9ch; align-items: center; gap: 8px; margin-block: 3px; font: 11px var(--mono); }
+.basis-coordinates output { text-align: right; }
+.basis-track { position: relative; height: 13px; background: #19252c; border-radius: 2px; }
+.basis-track::before { content: ''; position: absolute; left: 50%; height: 100%; border-left: 1px solid #87949e; }
+.basis-track i { position: absolute; height: 7px; top: 3px; border-radius: 2px; }
