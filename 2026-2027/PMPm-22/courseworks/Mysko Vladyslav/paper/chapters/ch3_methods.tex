@@ -1,0 +1,305 @@
+\newpage
+\chapmark{Розділ 3. Математичні моделі класифікаторів}
+\chapter{Математичні моделі класифікаторів}
+\label{ch:methods}
+
+У розділі формально описано одинадцять конфігурацій, які порівнюються в роботі. Їх поділено на чотири групи: порогові правила за однією статистикою, класичні моделі машинного навчання на ознаках, компактні нейронні мережі та попередньо навчена модель ByT5 з двома способами тонкого налаштування. Усі моделі реалізують функцію оцінки~\eqref{eq:score} $s_\theta:\Sigma^{n}\to\R$, $n=1024$; вихід нейронних мереж --- ймовірність $\hat p(y=1\mid\x)$, отримана функцією softmax з двох логітів. Конфігурації взято з файлів налаштувань і журналів запусків; гіперпараметри не оптимізувалися. Зведену характеристику моделей наведено в табл.~\ref{tab:models} наприкінці розділу.
+
+\section{Порогові правила за однією статистикою}
+\label{sec:m-thr}
+
+Найпростіші класифікатори використовують одну статистику: оцінку ентропії~\eqref{eq:Hhat} або статистику хі-квадрат~\eqref{eq:chi2}. Оскільки шифрованим фрагментам відповідають великі значення ентропії та \emph{малі} значення $X^2$, оцінками є $s(\x)=\Hh(\x)$ і $s(\x)=-X^2(\x)$. Поріг $t$ у правилі~\eqref{eq:decision} обирається на валідаційній вибірці як
+\begin{equation}\label{eq:thr-acc}
+t^{*}=\arg\max_{t}\ \frac{1}{|V|}\sum_{(\x,y)\in V}\Ind\bigl[\Ind[s(\x)\ge t]=y\bigr],
+\end{equation}
+де максимум шукається серед значень $s$ на валідаційній вибірці $V$. Отримано пороги $t^*=7{,}78864$ біт/байт для ентропії та $t^*=-276{,}5$ для $-X^2$ (тобто фрагмент вважається шифрованим, якщо $X^2\le276{,}5$). Значення AUROC від порогу не залежить і характеризує саму статистику.
+
+\section{Логістична регресія на гістограмі байтів}
+\label{sec:m-logreg}
+
+Вхідним вектором є нормована гістограма $\mathbf h(\x)=(c_0/n,\dots,c_{255}/n)^{\top}\in\R^{256}$, стандартизована покомпонентно за середніми та стандартними відхиленнями тренувальної вибірки: $\tilde h_b=(h_b-\mu_b)/\sigma_b$. Модель логістичної регресії~\cite{cox1958}
+\begin{equation}\label{eq:logreg}
+\hat p(y=1\mid\x)=\sigma(\mathbf w^{\top}\tilde{\mathbf h}+b),\qquad \sigma(z)=\frac{1}{1+e^{-z}},
+\end{equation}
+навчається мінімізацією регуляризованої функції втрат
+\begin{equation*}
+L(\mathbf w,b)=\frac{1}{2C}\|\mathbf w\|_2^2-\sum_{i=1}^{N}\Bigl[y_i\ln\hat p_i+(1-y_i)\ln(1-\hat p_i)\Bigr],\qquad C=1,
+\end{equation*}
+реалізацією бібліотеки scikit-learn~\cite{pedregosa2011} (не більше 2000 ітерацій); модель має 257 параметрів. Модель~\eqref{eq:logreg} лінійна щодо частот окремих значень байтів і тому не може виразити \emph{форму} гістограми (наприклад, її дисперсію, яка за лемою~\ref{lem:chi2} визначає $X^2$): зростання дисперсії лічильників може бути спричинене надлишком будь-якого значення байта. Ця модель слугує контрольною точкою, що показує, наскільки задача є лінійно розв'язною в просторі частот.
+
+\section{Ансамблі дерев рішень}
+\label{sec:m-trees}
+
+\textbf{Випадковий ліс.} Випадковий ліс~\cite{breiman2001} складається з $T$ дерев класифікації $f_1,\dots,f_T$, кожне з яких навчене на бутстреп-вибірці тренувальних даних; у кожному вузлі розбиття обирається серед випадкової підмножини з $m_{\mathrm{try}}$ ознак за критерієм зменшення неоднорідності Джині
+\begin{equation*}
+G(S)=1-\sum_{k\in\{0,1\}}\pi_k(S)^2,\qquad
+\Delta G=G(S)-\frac{|S_L|}{|S|}G(S_L)-\frac{|S_R|}{|S|}G(S_R),
+\end{equation*}
+де $\pi_k(S)$ --- частка класу $k$ у вузлі $S$, а $S_L,S_R$ --- дочірні вузли. Оцінка ансамблю --- середня частка голосів, $\hat p(\x)=\frac1T\sum_{t}\hat p_t(\x)$, де $\hat p_t$ --- частка шифрованих тренувальних прикладів у листку дерева $t$. Важливість ознаки визначається як нормований сумарний виграш $\Delta G$ за всіма вузлами, у яких вона використана (Mean Decrease in Impurity). Ця міра описує модель, а не причинний вплив ознаки, і для корельованих ознак розподіляє важливість між ними довільно.
+
+\textbf{Градієнтне підсилення.} XGBoost~\cite{chen2016} будує адитивну модель $F_M(\x)=\sum_{m=1}^{M}\eta f_m(\x)$, $\hat p=\sigma(F_M)$, де кожне нове дерево $f_m$ наближає крок методу Ньютона для логістичної функції втрат $\ell$~\cite{friedman2001}. Для листка $j$ з множиною прикладів $I_j$ оптимальна вага і виграш розбиття дорівнюють
+\begin{equation*}
+w_j^{*}=-\frac{\sum_{i\in I_j}g_i}{\sum_{i\in I_j}h_i+\lambda},\qquad
+\mathrm{Gain}=\frac12\left[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right]-\gamma,
+\end{equation*}
+де $g_i=\partial\ell/\partial F$ і $h_i=\partial^2\ell/\partial F^2$ обчислено в точці $F_{m-1}(\x_i)$, а $G,H$ --- суми цих величин у дочірніх вузлах. Використано типові значення $\lambda=1$, $\gamma=0$.
+
+\subsection{Випадковий ліс на тринадцяти статистичних ознаках}
+\label{sec:m-rf13}
+
+Перша модель на ознаках (<<ВЛ (13 ознак)>>) використовує тринадцять статистик фрагмента, наведених у табл.~\ref{tab:rf13}. Ознаки охоплюють гістограму ($\Hh$, $X^2$, $p$-значення, частки, стандартне відхилення лічильників), моменти значень байтів, локальну залежність сусідніх байтів і бітовий рівень. Параметри: $T=100$ дерев, глибина не більше 20, $m_{\mathrm{try}}=\lfloor\sqrt{13}\rfloor=3$, зерно 42.
+
+\begin{table}[htbp]
+\centering
+\caption{Тринадцять статистичних ознак моделі <<ВЛ (13 ознак)>> ($c_b$ --- лічильник значення $b$, $n=1024$)}
+\label{tab:rf13}
+\small
+\begin{tabular}{@{}lp{10.6cm}@{}}
+\toprule
+\textbf{Ознака} & \textbf{Означення} \\
+\midrule
+entropy & $\Hh(\x)$, формула~\eqref{eq:Hhat} \\
+chi2 & $X^2(\x)$, формула~\eqref{eq:chi2} \\
+chi2\_pvalue & $1-F_{\chi^2_{255}}(X^2)$ --- $p$-значення критерію рівномірності \\
+mean, std & вибіркові середнє і стандартне відхилення значень байтів $x_i$ \\
+serial\_corr & вибірковий коефіцієнт кореляції пар $(x_i,x_{i+1})$, $i=1,\dots,n-1$ \\
+distinct\_ratio & $|\{b:c_b>0\}|/256$ \\
+max\_count\_frac & $\max_b c_b/n$ \\
+mean\_abs\_diff & $\frac1{n-1}\sum_{i=1}^{n-1}|x_{i+1}-x_i|$ \\
+bit\_one\_fraction & частка одиничних бітів серед $8n$ бітів \\
+adjacent\_equal\_fraction & $\frac1{n-1}\sum_{i}\Ind[x_{i+1}=x_i]$ \\
+hist\_count\_std & $s_c=\bigl(\frac1{256}\sum_b(c_b-\bar c)^2\bigr)^{1/2}$, $\bar c=n/256$ \\
+zero\_bin\_fraction & $|\{b:c_b=0\}|/256$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Адаптований метод Casino et al.}
+\label{sec:m-paper}
+
+Casino et al.~\cite{casino2025} класифікували високоентропійні сегменти файлів за допомогою випадкового лісу та XGBoost на тринадцяти ознаках, що поєднують статистики гістограми і тести випадковості FIPS 140-2 та NIST SP 800-22~\cite{fips1402,sp80022}. Тести FIPS 140-2 визначені для блоків завдовжки 20\,000 бітів, а тест перекривних шаблонів NIST вимагає щонайменше $10^6$ бітів, тоді як фрагмент містить лише $8n=8192$ біти. Тому ці шість ознак виключено, а сім інших обчислено для фрагмента так (табл.~\ref{tab:casino}).
+
+Нехай $\varepsilon_1,\dots,\varepsilon_N\in\{0,1\}$, $N=8192$ --- біти фрагмента (старший біт кожного байта першим), а $S_k=\sum_{i\le k}(2\varepsilon_i-1)$ --- частинні суми. Тоді
+\begin{gather}
+p_{\mathrm{freq}}=\operatorname{erfc}\!\left(\frac{|S_N|}{\sqrt{2N}}\right),\qquad
+p_{\mathrm{block}}=Q\!\left(\frac{N_b}{2},\ \frac{\chi^2_{\mathrm{obs}}}{2}\right), \label{eq:nist1}\\
+p_{\mathrm{cusum}}(z)=1-\sum_{k=k_1}^{k_2}\Bigl[\Phi\Bigl(\tfrac{(4k+1)z}{\sqrt N}\Bigr)-\Phi\Bigl(\tfrac{(4k-1)z}{\sqrt N}\Bigr)\Bigr]\nonumber\\
+\hphantom{p_{\mathrm{cusum}}(z)=1}+\sum_{k=k_3}^{k_2}\Bigl[\Phi\Bigl(\tfrac{(4k+3)z}{\sqrt N}\Bigr)-\Phi\Bigl(\tfrac{(4k+1)z}{\sqrt N}\Bigr)\Bigr],\label{eq:nist2}
+\end{gather}
+де $\chi^2_{\mathrm{obs}}=4M\sum_{j=1}^{N_b}(\pi_j-\frac12)^2$, $M=128$ --- довжина блоку, $N_b=N/M=64$, $\pi_j$ --- частка одиниць у $j$-му блоці, $Q$ --- регуляризована верхня неповна гамма-функція, $\Phi$ --- функція розподілу стандартного нормального закону, $z=\max_k|S_k|$, $k_1=\lfloor(-N/z+1)/4\rfloor$, $k_2=\lfloor(N/z-1)/4\rfloor$, $k_3=\lfloor(-N/z-3)/4\rfloor$~\cite{sp80022}. Ознака Cumu\_sum дорівнює сумі $p$-значень для прямого і зворотного порядку бітів, як в оригінальному коді; вона набуває значень з $[0,2]$ і сама \emph{не є} $p$-значенням жодного критерію, тому використовується лише як числова ознака. Кожне з $p$-значень $p_{\mathrm{freq}}$, $p_{\mathrm{block}}$ і $p_{\mathrm{cusum}}$ є строго спадною функцією відповідної статистики $|S_N|$, $\chi^2_{\mathrm{obs}}$ або $z$ (Cumu\_sum як сума двох $p$-значень такою функцією однієї статистики не є). За ідеалізованого вибору розбиттів деревні моделі інваріантні до строго монотонних перетворень окремих ознак, бо множина можливих розбиттів вибірки не змінюється; у реалізаціях результат може дещо відрізнятися через скінченну точність обчислень, розміщення порогу між сусідніми значеннями та гістограмну дискретизацію ознак (алгоритм \texttt{hist} у XGBoost).
+
+\begin{table}[htbp]
+\centering
+\caption{Ознаки адаптованого методу Casino et al.}
+\label{tab:casino}
+\small
+\begin{tabular}{@{}lp{10.4cm}@{}}
+\toprule
+\textbf{Ознака} & \textbf{Означення та джерело} \\
+\midrule
+Entropy & $\Hh(\x)$ (функція \texttt{ent.py} оригінального коду) \\
+Chi\_score & $\Ind[X^2(\x)<255]$ --- бінарний прапорець (оригінальний код) \\
+Jarque-Bera & статистика Jarque--Bera~\cite{jarque1980} для вектора лічильників \texttt{np.bincount(x)} \\
+Shapiro-Wilk & статистика $W$ Shapiro--Wilk~\cite{shapiro1965} для того самого вектора \\
+Freq\_average & $p_{\mathrm{freq}}$, формула~\eqref{eq:nist1} \\
+Block\_freq & $p_{\mathrm{block}}$, $M=128$, формула~\eqref{eq:nist1} \\
+Cumu\_sum & $p_{\mathrm{cusum}}$ прямого і зворотного проходів (сума), формула~\eqref{eq:nist2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ознаки нормуються за формулою~\eqref{eq:minmax} зі скейлером, навченим лише на тренувальній вибірці (в оригінальній роботі нормування виконувалось на всьому наборі). Моделі мають остаточні гіперпараметри оригінального коду: випадковий ліс --- 100 дерев глибиною до 10, у кожному вузлі розглядаються всі 7 ознак, оцінка out-of-bag $0{,}8323$; XGBoost --- 100 дерев глибиною до 4, $\eta=0{,}01$, частка підвибірки $0{,}6$, гістограмний алгоритм побудови дерев. На відміну від оригіналу, не виконувалися пошук за сіткою і повторна перехресна перевірка, використовується одна модель для всіх форматів, а тести NIST обчислюються на 8192 бітах замість 50\,000. Отже, результат є \emph{адаптованим} відтворенням (у таблицях і на рисунках --- <<ВЛ (Casino et al.)>> і <<XGBoost (Casino et al.)>>), а не точним повторенням експерименту авторів.
+
+\section{Компактні нейронні мережі}
+\label{sec:m-nn}
+
+Усі три компактні мережі навчаються мінімізацією перехресної ентропії
+\begin{equation}\label{eq:ce}
+L(\theta)=-\frac1B\sum_{i=1}^{B}\ln\hat p_\theta(y_i\mid\x_i),\qquad
+\hat p_\theta(k\mid\x)=\frac{e^{z_k(\x)}}{e^{z_0(\x)}+e^{z_1(\x)}},
+\end{equation}
+де $z_0,z_1$ --- логіти, $B$ --- розмір міні-пакета. Після кожної епохи обчислюється AUROC на валідаційній вибірці; зберігається контрольна точка з найбільшим її значенням, а навчання зупиняється, якщо значення не покращувалося протягом заданої кількості епох (рання зупинка). Швидкість навчання зменшується вдвічі, якщо функція втрат на валідаційній вибірці не зменшувалась протягом двох епох поспіль. Для згорткової та рекурентної мереж застосовано оптимізатор AdamW~\cite{loshchilov2019} ($\eta=10^{-3}$, коефіцієнт згасання ваг $10^{-2}$, пакет 256, не більше 30 епох, терпіння ранньої зупинки 4) і обмеження норми градієнта значенням 1; для EnCoD --- Adam~\cite{kingma2015} ($\eta=10^{-3}$, пакет 64, не більше 100 епох, терпіння 5). Зерно генератора випадкових чисел --- 42.
+
+\subsection{Багатошаровий перцептрон EnCoD}
+\label{sec:m-encod}
+
+Модель EnCoD~\cite{encod2020,encod2022} класифікує фрагмент за його гістограмою. Вхід $\mathbf h(\x)$ (сума компонент дорівнює 1) масштабується за формулою~\eqref{eq:minmax} до відрізка $[0,2]$ з параметрами тренувальної вибірки; далі обчислюється
+\begin{equation*}
+\mathbf a_0=\tilde{\mathbf h},\qquad \mathbf a_\ell=\mathrm{ReLU}(W_\ell\mathbf a_{\ell-1}+\mathbf b_\ell),\ \ell=1,2,3,\qquad \mathbf z=W_4\mathbf a_3+\mathbf b_4,
+\end{equation*}
+з розмірностями $256\to512\to256\to64\to2$ та ініціалізацією Глоро. Кількість параметрів
+\[
+(256\cdot512+512)+(512\cdot256+256)+(256\cdot64+64)+(64\cdot2+2)=279\,490 .
+\]
+Оскільки вхід --- гістограма, модель інваріантна до перестановки байтів фрагмента. Ширини прихованих шарів в оригінальній публікації не наведено, тому їх обрано в цій роботі; відповідно, модель слід розглядати як адаптацію EnCoD, а не точне відтворення.
+
+\subsection{Згорткова мережа над байтами}
+\label{sec:m-cnn}
+
+Згорткова мережа (<<Байтова CNN>>, рис.~\ref{fig:cnn}) розглядає фрагмент як послідовність категорій. Кожен байт відображається у вектор шару вбудовування $E\in\R^{256\times16}$, після чого застосовуються чотири згорткові блоки. Одновимірна згортка~\cite{lecun1998} з $C_{\mathrm{out}}$ фільтрами ширини $k$ має вигляд
+\begin{equation*}
+y_{c,t}=b_c+\sum_{c'=1}^{C_{\mathrm{in}}}\sum_{j=0}^{k-1}K_{c,c',j}\,u_{c',\,t+j-\lfloor k/2\rfloor},
+\end{equation*}
+з доповненням нулями, що зберігає довжину. Після згортки йде батч-нормалізація~\cite{ioffe2015} $\mathrm{BN}(u)=\gamma\,(u-\mu_{\mathcal B})/\sqrt{\sigma^2_{\mathcal B}+\epsilon}+\beta$, функція ReLU і (у перших трьох блоках) максимальне агрегування з кроком 2. Кількість каналів --- $16\to32\to64\to128\to128$, ширини ядер --- $9,7,5,3$. Карта ознак $U\in\R^{128\times128}$ агрегується глобальним середнім і глобальним максимумом за позицією, їхня конкатенація ($\R^{256}$) після виключення (Dropout~\cite{srivastava2014}) з імовірністю $0{,}3$ подається до класифікатора $\mathrm{Dropout}(0{,}3)\to\mathrm{Linear}(256,64)\to\mathrm{ReLU}\to\mathrm{Linear}(64,2)$. Рецептивне поле нейрона останнього шару, обчислене за рекурентністю $r\gets r+(k-1)j$, $j\gets j\cdot s$, дорівнює 60 байтам. Отже, мережа комбінує локальні (до 60 байтів) закономірності, а глобальне агрегування робить її майже інваріантною до положення закономірності у фрагменті. Загальна кількість параметрів --- $130\,786$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=2.6mm,
+  l/.style={draw, rounded corners=1.5pt, minimum width=1.45cm, minimum height=1.9cm, align=center, fill=gray!8},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\node[l] (in) {байти\\$1024$};
+\node[l, right=of in] (e) {Embed\\$16\times1024$};
+\node[l, right=of e] (c1) {Conv9\\BN, ReLU\\Pool\\$32\times512$};
+\node[l, right=of c1] (c2) {Conv7\\BN, ReLU\\Pool\\$64\times256$};
+\node[l, right=of c2] (c3) {Conv5\\BN, ReLU\\Pool\\$128\times128$};
+\node[l, right=of c3] (c4) {Conv3\\BN, ReLU\\$128\times128$};
+\node[l, right=of c4] (p) {avg $\oplus$\\max\\$256$};
+\node[l, right=of p] (h) {MLP\\$64\to2$};
+\foreach \a/\b in {in/e,e/c1,c1/c2,c2/c3,c3/c4,c4/p,p/h} \draw[arr] (\a) -- (\b);
+\end{tikzpicture}
+\caption{Архітектура згорткової мережі <<Байтова CNN>> (під назвою шару --- розмірність виходу <<канали $\times$ довжина>>)}
+\label{fig:cnn}
+\end{figure}
+
+\subsection{Двонапрямлена LSTM з механізмом уваги}
+\label{sec:m-bilstm}
+
+Рекурентна модель (<<BiLSTM з увагою>>, рис.~\ref{fig:bilstm}) обробляє вбудовування байтів $\mathbf e_t=E_{x_t}\in\R^{64}$ двома мережами LSTM~\cite{hochreiter1997,gers2000} у прямому та зворотному напрямах~\cite{schuster1997}. Для прямого напряму
+\begin{equation}\label{eq:lstm}
+\begin{aligned}
+\mathbf i_t&=\sigma(W_i\mathbf e_t+U_i\mathbf h_{t-1}+\mathbf b_i), &
+\mathbf f_t&=\sigma(W_f\mathbf e_t+U_f\mathbf h_{t-1}+\mathbf b_f),\\
+\mathbf o_t&=\sigma(W_o\mathbf e_t+U_o\mathbf h_{t-1}+\mathbf b_o), &
+\tilde{\mathbf c}_t&=\tanh(W_c\mathbf e_t+U_c\mathbf h_{t-1}+\mathbf b_c),\\
+\mathbf c_t&=\mathbf f_t\odot\mathbf c_{t-1}+\mathbf i_t\odot\tilde{\mathbf c}_t, &
+\mathbf h_t&=\mathbf o_t\odot\tanh(\mathbf c_t),
+\end{aligned}
+\end{equation}
+де $\mathbf h_t,\mathbf c_t\in\R^{128}$, а $\odot$ --- поелементний добуток; зворотний напрям визначається аналогічно для $t=n,\dots,1$. Стан позиції $t$ --- конкатенація $\mathbf H_t=[\overrightarrow{\mathbf h}_t;\overleftarrow{\mathbf h}_t]\in\R^{256}$. Адитивний механізм уваги~\cite{bahdanau2015} агрегує стани у вектор контексту
+\begin{equation}\label{eq:attn}
+e_t=\mathbf v^{\top}\tanh(W_a\mathbf H_t+\mathbf b_a)+b_v,\qquad
+\alpha_t=\frac{\exp e_t}{\sum_{\tau=1}^{n}\exp e_\tau},\qquad
+\mathbf r=\sum_{t=1}^{n}\alpha_t\mathbf H_t,
+\end{equation}
+де $W_a\in\R^{128\times256}$, $\mathbf v\in\R^{128}$. Логіти обчислюються як $\mathbf z=W_z\,\mathrm{Dropout}_{0{,}3}(\mathbf r)+\mathbf b_z$. Кількість параметрів: вбудовування $256\cdot64=16\,384$; кожен напрям LSTM $4\cdot128\cdot(64+128)+2\cdot4\cdot128=99\,328$ (у реалізації PyTorch два вектори зсуву); увага $256\cdot128+128+128+1=33\,025$; вихідний шар $514$; разом $248\,579$. На відміну від згорткової мережі, стан LSTM~\eqref{eq:lstm} теоретично залежить від усього префікса, тому модель може використовувати довгі залежності; ваги $\alpha_t$ з~\eqref{eq:attn} показують, які позиції впливають на рішення, хоча не є поясненням у строгому сенсі.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=1.6mm]},
+  c/.style={draw, rounded corners=1.5pt, minimum width=1.5cm, minimum height=7mm, fill=gray!8, align=center}]
+\foreach \i/\t in {1/x_1,2/x_2,3/\cdots,4/x_n} {
+  \node (x\i) at (2.6*\i,0) {$\t$};
+  \node[c] (e\i) at (2.6*\i,1.0) {$\mathbf e_{\i}$};
+  \node[c, minimum height=11mm] (l\i) at (2.6*\i,2.45) {$\overrightarrow{\mathbf h}$\\[-1pt]$\overleftarrow{\mathbf h}$};
+  \node[c] (h\i) at (2.6*\i,3.95) {$\mathbf H=[\overrightarrow{\mathbf h};\overleftarrow{\mathbf h}]$};
+  \draw[->] (x\i) -- (e\i); \draw[->] (e\i) -- (l\i); \draw[->] (l\i) -- (h\i);
+}
+\foreach \i/\j in {1/2,2/3,3/4} {
+  \draw[->] ([yshift=2.5mm]l\i.east) -- node[above, font=\scriptsize]{$\rightarrow$} ([yshift=2.5mm]l\j.west);
+  \draw[->] ([yshift=-2.5mm]l\j.west) -- node[below, font=\scriptsize]{$\leftarrow$} ([yshift=-2.5mm]l\i.east);
+}
+\node[draw, rounded corners=1.5pt, fill=gray!15, minimum width=9.6cm] (att) at (6.5,5.3) {увага: $\alpha_t=\mathrm{softmax}_t\bigl(\mathbf v^{\top}\tanh(W_a\mathbf H_t+\mathbf b_a)\bigr)$,\ \ $\mathbf r=\sum_t\alpha_t\mathbf H_t$};
+\foreach \i in {1,2,3,4} \draw[->] (h\i) -- (h\i |- att.south);
+\node[draw, rounded corners=1.5pt, fill=gray!8] (out) at (6.5,6.5) {Dropout $\to$ Linear$(256,2)$};
+\draw[->] (att) -- (out);
+\end{tikzpicture}
+\caption{Архітектура моделі <<BiLSTM з увагою>>}
+\label{fig:bilstm}
+\end{figure}
+
+\section{Попередньо навчена модель ByT5}
+\label{sec:m-byt5}
+
+ByT5~\cite{xue2022} --- варіант моделі T5~\cite{raffel2020}, що працює безпосередньо з байтами UTF-8 без словника підслів. Хоча модель попередньо навчалася на тексті природною мовою, байтовий вхід дозволяє подати їй довільний бінарний фрагмент. У роботі використано лише \emph{кодер} моделі google/byt5-small (ревізія \texttt{68377bd} репозиторію Hugging Face~\cite{wolf2020}) з такими параметрами: $d_{\mathrm{model}}=1472$, 12 шарів, 6 голів уваги розмірності $d_{kv}=64$, $d_{\mathrm{ff}}=3584$.
+
+\textbf{Вхід.} Ідентифікатор токена для байта $x_t$ дорівнює $x_t+3$ (значення 0--2 зарезервовано для службових токенів); токен кінця послідовності не додається, тож довжина входу дорівнює $n=1024$, а маска уваги не потрібна.
+
+\textbf{Шар кодера.} Кожен із 12 шарів використовує нормалізацію перед підшаром і залишкові з'єднання:
+\begin{equation*}
+\mathbf X'=\mathbf X+\mathrm{MHA}(\mathrm{RMS}(\mathbf X)),\qquad
+\mathbf X''=\mathbf X'+\mathrm{FFN}(\mathrm{RMS}(\mathbf X')),
+\end{equation*}
+де $\mathrm{RMS}(\mathbf u)=\mathbf g\odot\mathbf u/\sqrt{\frac1d\sum_i u_i^2+\epsilon}$ --- нормалізація за середньоквадратичним значенням (без центрування і зсуву)~\cite{zhang2019}. Багатоголова самоувага для голови $h$:
+\begin{equation*}
+\mathrm{head}_h=\mathrm{softmax}\bigl(Q_hK_h^{\top}+B\bigr)V_h,\qquad
+Q_h=\mathbf XW^{Q}_h,\ K_h=\mathbf XW^{K}_h,\ V_h=\mathbf XW^{V}_h,
+\end{equation*}
+$\mathrm{MHA}(\mathbf X)=[\mathrm{head}_1,\dots,\mathrm{head}_6]\,W^{O}$, $W^{Q,K,V}\in\R^{1472\times384}$, $W^{O}\in\R^{384\times1472}$. На відміну від класичного трансформера~\cite{vaswani2017}, скалярні добутки не діляться на $\sqrt{d_{kv}}$ (цей множник включено в ініціалізацію), а позиційна інформація задається не додаванням векторів до входу, а відносним позиційним зсувом~\cite{shaw2018} $B_{ij}=\beta_h(\mathrm{bucket}(j-i))$: різниця позицій відображається в один з 32 кошиків (точно для малих відстаней і логарифмічно для великих), а для кожного кошика й голови навчається скаляр. Зсуви обчислюються в першому шарі та спільно використовуються в усіх шарах. Мережа прямого поширення має керовану (gated) форму з активацією GELU~\cite{hendrycks2016,shazeer2020}:
+\begin{equation*}
+\mathrm{FFN}(\mathbf u)=\bigl(\mathrm{GELU}(\mathbf uW_0)\odot\mathbf uW_1\bigr)W_2,
+\end{equation*}
+де $W_0,W_1\in\R^{1472\times3584}$, $W_2\in\R^{3584\times1472}$.
+
+\textbf{Класифікаційна голова.} Вихід кодера $\mathbf X^{(12)}\in\R^{n\times1472}$ після фінальної нормалізації усереднюється за позиціями, $\bar{\mathbf x}=\frac1n\sum_t\mathbf X^{(12)}_t$, і подається до шару $\mathbf z=W_c\,\mathrm{Dropout}_{0{,}1}(\bar{\mathbf x})+\mathbf b_c$, $W_c\in\R^{2\times1472}$ (рис.~\ref{fig:byt5}).
+
+\textbf{Кількість параметрів.} Один шар містить $4\cdot1472\cdot384=2\,260\,992$ параметри уваги, $3\cdot1472\cdot3584=15\,826\,944$ параметри FFN і $2\cdot1472$ параметри нормалізації, разом $18\,090\,880$. З урахуванням вбудовувань ($384\cdot1472=565\,248$), позиційних зсувів ($32\cdot6=192$) і фінальної нормалізації ($1472$) кодер має $12\cdot18\,090\,880+565\,248+192+1472=217\,657\,472$ параметри, а з головою ($1472\cdot2+2=2\,946$) --- $217\,660\,418$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm,
+  b/.style={draw, rounded corners=1.5pt, minimum width=4.6cm, minimum height=6mm, align=center, fill=gray!8},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\node[b] (in) {байти $x_1,\dots,x_{1024}$; \ ids $=x_t+3$};
+\node[b, above=of in] (emb) {вбудовування $384\times1472$};
+\node[b, above=9mm of emb] (ln1) {RMSNorm $\to$ MHA $(+B)$ $\to$ $\oplus$};
+\node[b, above=3mm of ln1] (ln2) {RMSNorm $\to$ GEGLU FFN $\to$ $\oplus$};
+\begin{scope}[on background layer]
+\node[draw, rounded corners=2pt, fill=gray!3, fit=(ln1)(ln2), inner xsep=9mm, inner ysep=3mm] (enc) {};
+\end{scope}
+\node[anchor=south east, font=\scriptsize] at (enc.south east) {$\times12$};
+\node[b, above=9mm of ln2] (pool) {RMSNorm, середнє за позиціями};
+\node[b, above=of pool] (head) {Dropout 0,1 $\to$ Linear$(1472,2)$};
+\draw[arr] (in) -- (emb); \draw[arr] (emb) -- (enc); \draw[arr] (enc) -- (pool); \draw[arr] (pool) -- (head);
+\node[draw, dashed, rounded corners, right=8mm of enc, align=left, text width=4.6cm, font=\scriptsize] (lora) {LoRA: $W\to W+\frac{\alpha}{r}BA$\\ для $W\in\{W^{Q},W^{K},W^{V},W^{O}\}$\\ у кожному з 12 шарів (48 модулів);\\ інші ваги заморожено};
+\draw[dashed] (lora.west) -- (enc.east);
+\end{tikzpicture}
+\caption{Класифікатор на основі кодера ByT5 і розміщення адаптерів LoRA}
+\label{fig:byt5}
+\end{figure}
+
+\subsection{Повне тонке налаштування}
+\label{sec:m-byt5-full}
+
+При повному тонкому налаштуванні оновлюються всі $217\,660\,418$ параметрів функцією втрат~\eqref{eq:ce}. Використано AdamW: швидкість навчання кодера $10^{-5}$, голови $10^{-4}$, коефіцієнт згасання ваг $0{,}01$ (не застосовується до параметрів нормалізації), лінійне зростання швидкості протягом перших 5\,\% кроків і лінійне спадання до нуля, обмеження норми градієнта значенням 1, обчислення у форматі bfloat16. Ефективний розмір пакета $32$ (мікропакет 8, накопичення градієнта за 4 кроки), $1\,250$ кроків оптимізації, тобто одна епоха на 40\,000 фрагментах; валідація кожні 250 кроків із вибором контрольної точки за AUROC.
+
+\subsection{Низькорангова адаптація LoRA}
+\label{sec:m-lora}
+
+Метод LoRA~\cite{hu2022} заморожує попередньо навчені ваги $W_0\in\R^{d_{\mathrm{out}}\times d_{\mathrm{in}}}$ і навчає лише низькорангову поправку:
+\begin{equation}\label{eq:lora}
+\mathbf y=W_0\mathbf u+\frac{\alpha}{r}\,B A\,\mathrm{Dropout}_p(\mathbf u),\qquad A\in\R^{r\times d_{\mathrm{in}}},\ B\in\R^{d_{\mathrm{out}}\times r},
+\end{equation}
+де $A$ ініціалізується випадково, а $B=0$, тож на початку навчання модель збігається з попередньо навченою. Адаптери додано до проєкцій $W^{Q},W^{K},W^{V},W^{O}$ усіх 12 шарів (48 модулів) з $r=16$, $\alpha=32$, $p=0{,}05$; класифікаційна голова навчається повністю. Кількість параметрів одного адаптера $r(d_{\mathrm{in}}+d_{\mathrm{out}})=16\,(1472+384)=29\,696$ однакова для всіх чотирьох проєкцій, тому
+\begin{equation*}
+P_{\mathrm{train}}=48\cdot29\,696+2\,946=1\,425\,408+2\,946=1\,428\,354,
+\end{equation*}
+що становить $0{,}652\,\%$ від $219\,085\,826$ параметрів моделі з адаптерами. Поправка $\Delta W=\frac{\alpha}{r}BA$ у~\eqref{eq:lora} має ранг не більше $r$, тобто LoRA обмежує зміну кожної матриці уваги підпростором розмірності $r$; гіпотеза методу полягає в тому, що необхідна для нової задачі зміна має низький <<внутрішній>> ранг. Швидкість навчання адаптерів $2\cdot10^{-4}$, голови $10^{-4}$, решта налаштувань збігається з повним тонким налаштуванням. Для обчислення передбачень адаптери об'єднуються з ваговими матрицями ($W=W_0+\Delta W$), тому вартість виведення така сама, як у повної моделі.
+
+\section{Зведена характеристика моделей}
+\label{sec:m-summary}
+
+\begin{table}[htbp]
+\centering
+\caption{Зведена характеристика одинадцяти конфігурацій}
+\label{tab:models}
+\footnotesize
+\begin{tabular}{@{}rllr@{}}
+\toprule
+\textbf{\#} & \textbf{Модель} & \textbf{Вхідне подання} & \textbf{Параметри, що навчаються} \\
+\midrule
+1 & Ентропія (поріг) & $\Hh(\x)$ & 1 \\
+2 & Хі-квадрат (поріг) & $X^2(\x)$ & 1 \\
+3 & Логістична регресія & гістограма, 256 & 257 \\
+4 & ВЛ (13 ознак) & 13 статистик & ансамбль дерев \\
+5 & ВЛ (Casino et al., адапт.) & 7 ознак & ансамбль дерев \\
+6 & XGBoost (Casino et al., адапт.) & 7 ознак & ансамбль дерев \\
+7 & EnCoD MLP & гістограма, 256 & $279\,490$ \\
+8 & Байтова CNN & послідовність байтів & $130\,786$ \\
+9 & BiLSTM з увагою & послідовність байтів & $248\,579$ \\
+10 & ByT5, повне налаштування & послідовність байтів & $217\,660\,418$ \\
+11 & ByT5 LoRA & послідовність байтів & $1\,428\,354$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Моделі 1--3 і 7 використовують лише гістограму байтів, а отже, інваріантні до перестановки байтів фрагмента; моделі 4--6 частково чутливі до порядку (через послідовну кореляцію, різниці сусідніх байтів і бітові тести), а моделі 8--11 обробляють послідовність безпосередньо. Ця класифікація є основою експерименту з перемішуванням байтів (підрозділ~\ref{sec:r-ablation}).

@@ -1,0 +1,22 @@
+seed: 1337
+frag: 1024
+work: work/unified
+results: results/unified
+old_manifest: results/data/split_manifest.json
+split_fractions: {train: 0.7, val: 0.1, test: 0.2}
+split_tries: 300
+per_format: {train: 10000, val: 2000, test: 3000}
+max_source_share: {train: 0.05, val: 0.15, test: 0.10}
+interior_skip_frac: 0.10
+interior_min_skip: 512
+heldout_ciphers: [aes256ctr, chacha20]
+subsets:
+  - {name: ZIP-DEFLATE-tiny,   format: zip,  kind: zip,  exts: [zip],  path: ZIP-DEFLATE-tiny.zip}
+  - {name: 7ZIP-LZMA-tiny,     format: 7z,   kind: 7z,   exts: [7z],   path: 7ZIP-LZMA-tiny.zip}
+  - {name: 7ZIP-LZMA2-tiny,    format: 7z,   kind: 7z,   exts: [7z],   path: ../coursework/napier_archives/7ZIP-LZMA2-tiny.zip}
+  - {name: JPG-q100-small,     format: jpeg, kind: jpeg, exts: [jpg],  path: ../coursework/napier_archives/JPG-q100-small.zip}
+  - {name: PDF-small,          format: pdf,  kind: pdf,  exts: [pdf],  path: ../coursework/napier_archives/PDF-small.zip}
+  - {name: DOCX-small,         format: docx, kind: docx, exts: [docx], path: raw/napierone/DOCX-small.zip}
+  - {name: XLSX-small,         format: xlsx, kind: xlsx, exts: [xlsx], path: raw/napierone/XLSX-small.zip}
+  - {name: PNG-FROM-WEB-small, format: png,  kind: png,  exts: [png],  path: raw/napierone/PNG-FROM-WEB-small.zip}
+  - {name: MP4-tiny,           format: mp4,  kind: mp4,  exts: [mp4],  path: raw/napierone/MP4-tiny.zip}

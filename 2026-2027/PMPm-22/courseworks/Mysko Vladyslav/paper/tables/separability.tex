@@ -1,0 +1,27 @@
+\begin{table}[htbp]
+\centering
+\caption{Одновимірна роздільна здатність ознак (основна тестова вибірка; напрям визначено на тренувальній вибірці)}
+\label{tab:separability}
+\footnotesize
+\begin{fittab}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Ознака} & \textbf{Група} & \textbf{AUROC} & \textbf{KS} & \textbf{OVL} & \textbf{AUROC (ВЕ)} \\
+\midrule
+Cumu\_sum & literature7 & 0,8164 & 0,507 & 0,493 & 0,7296 \\
+Block\_freq & literature7 & 0,8070 & 0,509 & 0,491 & 0,7254 \\
+g\_chi2 & global & 0,8065 & 0,490 & 0,517 & 0,6227 \\
+g\_ioc & global & 0,8065 & 0,490 & 0,517 & 0,6227 \\
+hist\_count\_std & rf13 & 0,8065 & 0,490 & 0,513 & 0,6227 \\
+chi2 & rf13 & 0,8065 & 0,490 & 0,517 & 0,6227 \\
+g\_concentration & global & 0,8065 & 0,490 & 0,517 & 0,6227 \\
+chi2\_pvalue & rf13 & 0,8065 & 0,490 & 0,510 & 0,6227 \\
+g\_entropy & global & 0,7983 & 0,471 & 0,535 & 0,6059 \\
+Entropy & literature7 & 0,7983 & 0,471 & 0,535 & 0,6059 \\
+entropy & rf13 & 0,7983 & 0,471 & 0,535 & 0,6059 \\
+g\_bit\_entropy & global & 0,7732 & 0,454 & 0,546 & 0,6824 \\
+\bottomrule
+\end{tabular}
+\end{fittab}
+\par\smallskip\parbox{0.95\textwidth}{\footnotesize KS --- статистика Колмогорова--Смирнова; OVL --- коефіцієнт перекриття гістограм; ВЕ --- високоентропійна підвибірка. Ознаки з однаковою AUROC є монотонними перетвореннями дисперсії гістограми байтів.}
+\end{table}
